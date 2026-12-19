@@ -1,16 +1,19 @@
+###
 POST http://localhost:3001/api/persons
 Content-Type: application/json
 
-{"name": "New Person3", "number": "123-4567890"}
+{"name": "New", "number": "12-45678"}
 ###
 
+###
 POST https://fso-hj0c.onrender.com/api/persons
 Content-Type: application/json
 
 {"name": "New Person3", "number": "123-4567890"}
 ###
 
-GET http://localhost:3001/api/persons
 ###
+GET http://localhost:3001/api/persons
 
-DELETE http://localhost:3001/api/persons/1
+###
+DELETE http://localhost:3001/api/persons/6b257311fa7aa86cddda7758

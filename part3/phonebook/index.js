@@ -1,5 +1,7 @@
 const morgan = require('morgan')
 const cors = require('cors')
+require('dotenv').config()
+const PhoneEntry = require('./models/phone')
 const express = require('express')
 const app = express()
 
@@ -11,59 +13,60 @@ app.use(express.static('dist'))
 morgan.token('body', function (req) { return JSON.stringify(req.body) })
 app.use(morgan(':method :url :status :res[content-length] - :response-time ms :body'))
 
-let persons = [
-  {
-    "id": "1",
-    "name": "Arto Hellas",
-    "number": "040-123456"
-  },
-  {
-    "id": "2",
-    "name": "Ada Lovelace",
-    "number": "39-44-5323523"
-  },
-  {
-    "id": "3",
-    "name": "Dan Abramov",
-    "number": "12-43-234345"
-  },
-  {
-    "id": "4",
-    "name": "Mary Poppendieck",
-    "number": "39-23-6423122"
-  }
-]
-
-const generateId = () => {
-  return Math.floor(Math.random() * 10000000).toString()
-}
-
 app.get('/info', (request, response) => {
-  response.send(`<p>Phonebook has info for ${persons.length} people</p><p>${new Date()}</p>`)
+  PhoneEntry.countDocuments({}).then(count => {
+    response.send(`<p>Phonebook has info for ${count} people</p><p>${new Date()}</p>`)
+  })
 })
 
 app.get('/api/persons', (request, response) => {
-  response.json(persons)
+  PhoneEntry.find({}).then(res => {
+    response.json(res)
+  })
 })
 
-app.get('/api/persons/:id', (request, response) => {
+app.get('/api/persons/:id', (request, response, next) => {
   const id = request.params.id
-  const person = persons.find(person => person.id === id)
-  
-  if (!person) {
-    response.status(404).end()
-  }
-  response.json(person)
+  PhoneEntry.findById(id)
+    .then(person => {
+      if (person) {
+        response.json(person)
+      } else {
+        response.status(404).end()
+      }
+    })
+    .catch(error => next(error))
 })
 
-app.delete('/api/persons/:id', (request, response) => {
+app.put('/api/persons/:id', (request, response, next) => {
+  const { name, number } = request.body
+
+  PhoneEntry.findById(request.params.id)
+    .then(person => {
+      if (!person) {
+        return response.status(404).end()
+      }
+
+      person.name = name
+      person.number = number
+
+      return person.save().then((updatedPerson) => {
+        response.json(updatedPerson)
+      })
+    })
+    .catch(error => next(error))
+})
+
+app.delete('/api/persons/:id', (request, response, next) => {
   const id = request.params.id
-  persons = persons.filter(person => person.id !== id)
-  
-  response.status(204).end()
+  PhoneEntry.findByIdAndDelete(id)
+    .then(() => {
+      response.status(204).end()
+    })
+    .catch(error => next(error))
 })
 
-app.post('/api/persons', (request, response) => {
+app.post('/api/persons', (request, response, next) => {
   const person = request.body
   if (!person.number) {
     return response.status(400).json({ error: 'number is missing' })
@@ -72,19 +75,42 @@ app.post('/api/persons', (request, response) => {
   if (!newPersonName) {
     return response.status(400).json({ error: 'name is missing' })
   }
-  
-  if (persons.find(person => person.name === newPersonName)) {
-    return response.status(409).json({ error: 'name must be unique' })
-  }
-  
-  person.id = generateId()
 
-  persons.push(person)
-  
-  response.json(person)
+  PhoneEntry.findOne({ name: newPersonName })
+    .then(existingPerson => {
+      if (existingPerson) {
+        return existingPerson.updateOne({ number: person.number }, { runValidators: true })
+          .then((updatedPerson) => {
+            return response.json(updatedPerson)
+          })
+      }
+      const newPerson = new PhoneEntry({
+        name: newPersonName,
+        number: person.number
+      })
+
+      return newPerson.save().then(savedPerson => {
+        return response.json(savedPerson)
+      })
+    })
+    .catch(error => next(error))
 })
 
-const PORT = 3001
+const errorHandler = (error, request, response, next) => {
+  console.error(error.message)
+
+  if (error.name === 'CastError') {
+    return response.status(400).send({ error: 'malformatted id' })
+  } else if (error.name === 'ValidationError') {
+    return response.status(400).json({ error: error.message })
+  }
+
+  next(error)
+}
+
+app.use(errorHandler)
+
+const PORT = process.env.PORT || 3001
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`)
 })

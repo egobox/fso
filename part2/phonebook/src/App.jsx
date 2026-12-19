@@ -12,7 +12,7 @@ const App = () => {
   const [newNumber, setNewNumber] = useState('')
   const [filterValue, setFilterValue] = useState('')
   const [notify, setNotify] = useState(null)
-  
+
   useEffect(() => {
     personService
       .getAll()
@@ -20,20 +20,29 @@ const App = () => {
         setPersons(allPersons)
       })
   }, [])
-  
+
   const handleCreate = (e) => {
     e.preventDefault()
-    
+
     const existingPersonByName = persons.find((person) => person.name === newName)
     if (existingPersonByName) {
       if (window.confirm(`${newName} is already added to phonebook, replace the old number with a new one?`)) {
         personService
           .update(existingPersonByName.id, { ...existingPersonByName, number: newNumber })
           .then((updatedPerson) => {
-            console.log('updatedPerson',updatedPerson)
+            console.log('updatedPerson', updatedPerson)
             setPersons((current) => current.map(person => person.id === existingPersonByName.id ? updatedPerson : person))
             setNewName('')
             setNewNumber('')
+          })
+          .catch(error => {
+            setNotify({
+              message: error.response.data.error,
+              type: 'error'
+            })
+            setTimeout(() => {
+              setNotify(null)
+            }, 5000)
           })
       }
     } else {
@@ -51,12 +60,21 @@ const App = () => {
           setNewName('')
           setNewNumber('')
         })
+        .catch(error => {
+          setNotify({
+            message: error.response.data.error,
+            type: 'error'
+          })
+          setTimeout(() => {
+            setNotify(null)
+          }, 5000)
+        })
     }
   }
-  
+
   const handleDelete = (id) => {
     const person = persons.find((person) => person.id === id)
-    
+
     if (person && window.confirm(`Delete ${person.name}?`)) {
       personService
         .deletePerson(id)
@@ -75,17 +93,17 @@ const App = () => {
         })
     }
   }
-  
+
   return (
     <div>
       <h2>Phonebook</h2>
-      
+
       <Notification message={notify ? notify.message : null} type={notify ? notify.type : null} />
-      
+
       <Filter filterValue={filterValue} setFilterValue={setFilterValue} />
-      
+
       <h3>Add a new</h3>
-      
+
       <PersonForm
         newName={newName}
         setNewName={setNewName}
@@ -93,9 +111,9 @@ const App = () => {
         setNewNumber={setNewNumber}
         handleCreate={handleCreate}
       />
-      
+
       <h3>Numbers</h3>
-      
+
       <Persons persons={persons} filterValue={filterValue} handleDelete={handleDelete} />
     </div>
   )
